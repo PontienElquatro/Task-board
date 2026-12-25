@@ -11,17 +11,17 @@ for (const section of ['dependencies', 'devDependencies']) {
   assert.deepEqual(lock.packages[''][section], manifest[section], `${section} is out of sync`);
 }
 const required = {
-  '@angular/cli': '21.2.26',
-  '@angular/build': '21.2.26',
-  '@angular/ssr': '21.2.26',
-  '@angular/core': '21.2.25',
-  '@angular/compiler-cli': '21.2.25',
+  '@angular/cli': '21.2.34',
+  '@angular/build': '21.2.34',
+  '@angular/ssr': '21.2.34',
+  '@angular/core': '21.2.28',
+  '@angular/compiler-cli': '21.2.28',
   piscina: '5.3.2',
-  '@modelcontextprotocol/sdk': '1.31.0',
+  '@modelcontextprotocol/sdk': '1.32.1',
   'http-cache-semantics': '4.3.0',
-  vitest: '4.1.11',
-  '@vitest/mocker': '4.1.11',
-  '@vitest/browser-playwright': '4.1.11',
+  vitest: '4.1.12',
+  '@vitest/mocker': '4.1.12',
+  '@vitest/browser-playwright': '4.1.12',
   playwright: '1.64.0',
 };
 for (const [name, version] of Object.entries(required)) {
