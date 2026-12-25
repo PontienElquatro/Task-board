@@ -5,7 +5,14 @@ export interface SubTask {
   id: string;
   title: string;
   completed: boolean;
+  description?: string;
+  assignee?: string;
+  parentId?: string;
 }
+
+export interface Attachment { id: string; name: string; size: number; type: string; addedAt: number; }
+
+export interface TaskComment { id: string; authorId: string; author: string; text: string; at: number; reactions: Record<string, string[]>; }
 
 export interface Task {
   id: string;
@@ -23,6 +30,11 @@ export interface Task {
   order?: number;
   tags?: string[];
   archived?: boolean;
+  attachments?: Attachment[];
+  comments?: TaskComment[];
+  key?: number;
+  keyPrefix?: string;
+  assigneeId?: string;
 }
 
 export interface Goal {

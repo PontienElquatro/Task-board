@@ -60,8 +60,9 @@ export class AuthService {
       if (error) throw error;
     } catch (error) { throw new Error(authErrorMessage(error, 'Connexion impossible pour le moment. Réessayez dans quelques instants.')); }
   }
-  async signUp(email: string, password: string, firstName:string, lastName:string) {
-    const {error} = await this.client.auth.signUp({email, password, options:{data:profileNames(firstName,lastName),emailRedirectTo:location.origin + '/login'}});
+  async signUp(email: string, password: string, firstName:string, lastName:string, invitation?:string) {
+    const path = invitation && /^[0-9a-f]{64}$/.test(invitation) ? '/invitation/' + invitation : '/login';
+    const {error} = await this.client.auth.signUp({email, password, options:{data:profileNames(firstName,lastName),emailRedirectTo:location.origin + path}});
     if (error) throw new Error(authErrorMessage(error, 'Inscription impossible pour le moment. Réessayez plus tard.'));
   }
   async resetPassword(email: string) {

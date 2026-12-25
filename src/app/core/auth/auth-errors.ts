@@ -14,7 +14,7 @@ export function authErrorMessage(error: unknown, fallback: string): string {
     case 'weak_password': return 'Choisissez un mot de passe plus robuste, avec au moins 12 caractères.';
   }
   if (value?.status === 429) return 'Trop de tentatives rapprochées. Patientez quelques minutes avant de réessayer.';
-  if (value?.name === 'AuthRetryableFetchError' || error instanceof TypeError) return 'Impossible de joindre le service de connexion. Vérifiez votre connexion internet puis réessayez.';
+  if (value?.name === 'AuthRetryableFetchError' || error instanceof TypeError) return 'Impossible de joindre le service de connexion. Votre réseau ou le service est peut-être temporairement indisponible. Réessayez dans un instant.';
   if (value?.status && value.status >= 500) return 'Le service de connexion est temporairement indisponible. Réessayez dans quelques instants.';
   return fallback;
 }

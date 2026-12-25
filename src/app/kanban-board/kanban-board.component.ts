@@ -10,7 +10,7 @@ import { TaskModalComponent } from '../task-modal/task-modal.component';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { isOverdue } from '../models/task-utils';
+import { dayKey, isOverdue } from '../models/task-utils';
 import { ProjectService } from '../services/project.service';
 import { STORAGE_PROVIDER } from '../providers/storage.provider';
 import { effect, untracked } from '@angular/core';
@@ -18,10 +18,14 @@ import { BrandComponent } from '../shared/brand/brand.component';
 import { FilterBarComponent } from '../shared/filter-bar/filter-bar.component';
 import { createTaskBackup, readTaskBackup } from '../core/storage/task-backup';
 import { CloudStorageProvider } from '../providers/cloud-storage.provider';
+import { NewTask, NewTaskDialogComponent } from '../shared/new-task-dialog.component';
+import { BulkAction, FlowBoardComponent, Horizon, QuickAdd } from '../flow/flow-board.component';
+import { FocusModeComponent } from '../flow/focus-mode.component';
+import { TaskDetailComponent } from '../task-detail/task-detail.component';
 
 @Component({
   selector: 'app-kanban-board', standalone: true,
-  imports: [GettingStartedComponent,IconComponent, CommonModule, FormsModule, TaskColumnComponent, TaskModalComponent, DragDropModule, RouterLink, BrandComponent, FilterBarComponent],
+  imports: [NewTaskDialogComponent,GettingStartedComponent,IconComponent, CommonModule, FormsModule, TaskColumnComponent, TaskModalComponent, FlowBoardComponent, FocusModeComponent, TaskDetailComponent, DragDropModule, RouterLink, BrandComponent, FilterBarComponent],
   templateUrl: './kanban-board.component.html', styleUrl: './kanban-board.component.css', changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class KanbanBoardComponent {
@@ -46,7 +50,7 @@ export class KanbanBoardComponent {
       this.changeDetector.markForCheck();
     });
     if(this.storage.contextVersion) effect(()=>{this.storage.contextVersion!(); untracked(()=>{
-      this.closeModal(); this.projectEditor=false;
+      this.closeModal(); this.detailTask=null; this.focusing.set(false); this.projectEditor=false;
       this.taskService.filterProject.set(this.route.snapshot.queryParamMap.get('project') ?? '');
     });});
   }
@@ -56,10 +60,12 @@ export class KanbanBoardComponent {
   readonly archiveOpen = signal(false);
   readonly importing = signal(false);
   readonly modalError = signal('');
+  readonly creating = signal<{ status: Status; projectId?: string } | null>(null);
   readonly columns: { label: string; status: Status }[] = [
     { label: 'À faire', status: 'todo' }, { label: 'En cours', status: 'in-progress' }, { label: 'Terminé', status: 'done' }
   ];
   selectedTask: Task | null = null;
+  detailTask: Task | null = null;
   modalMode: 'view' | 'edit' | 'delete' | 'create' = 'view';
   readonly todoTasks = this.taskService.getTasksByStatus('todo');
   readonly inProgressTasks = this.taskService.getTasksByStatus('in-progress');
@@ -71,17 +77,71 @@ export class KanbanBoardComponent {
   readonly hasActiveFilters = computed(() => !!this.taskService.searchTerm().trim() || this.taskService.filterStatus() !== 'all' ||
     this.taskService.filterPriority() !== 'all' || !!this.taskService.filterTag() || this.taskService.filterDue() !== 'all' || !!this.taskService.filterProject());
   readonly dragDisabled = computed(() => this.taskService.sort() !== 'manual');
+  readonly view = signal<'flow' | 'board'>(this.readView());
+  readonly focusing = signal(false);
+  readonly sessionFocusQueue = signal<Task[]>([]);
+  readonly focusQueue = computed(() => {
+    const today = dayKey(new Date());
+    const rank = (task: Task) => task.dueDate && dayKey(task.dueDate) < today ? 0 : task.dueDate && dayKey(task.dueDate) === today ? 1 : 2;
+    return this.taskService.activeTasks().filter(task => task.status !== 'done' &&
+      (task.status === 'in-progress' || (!!task.dueDate && dayKey(task.dueDate) <= today)))
+      .sort((a, b) => rank(a) - rank(b) || (a.dueDate?.getTime() ?? Infinity) - (b.dueDate?.getTime() ?? Infinity));
+  });
+  readonly projectName = (id?: string) => this.projectService.projects().find(project => project.id === id)?.title ?? '';
+  private readView(): 'flow' | 'board' { try { return localStorage.getItem('maat_view') === 'board' ? 'board' : 'flow'; } catch { return 'flow'; } }
+  setView(view: 'flow' | 'board') { this.view.set(view); try { localStorage.setItem('maat_view', view); } catch { /* Keep this preference for the current session. */ } }
+  startFocus() { const queue = this.focusQueue(); if (queue.length) { this.sessionFocusQueue.set([...queue]); this.focusing.set(true); } }
+  private dateFor(horizon: Horizon): Date | undefined {
+    if (horizon === 'today') return new Date(new Date().setHours(12, 0, 0, 0));
+    if (horizon === 'week') { const date = new Date(); date.setDate(date.getDate() + 3); date.setHours(12, 0, 0, 0); return date; }
+    return undefined;
+  }
+  quickAdd(item: QuickAdd) {
+    const tags: string[] = [];
+    let title = item.title.replace(/(^|\s)#([\p{L}\p{N}_-]{1,30})/gu, (_match, space: string, tag: string) => { tags.push(tag); return space; });
+    const priority: Task['priority'] = /(^|\s)!(\s|$)/.test(title) ? 'high' : 'medium';
+    title = title.replace(/(^|\s)!(\s|$)/g, ' ').replace(/\s+/g, ' ').trim() || item.title.trim();
+    this.safely(() => this.taskService.addTask({ title, description: '', status: 'todo', priority, tags: [...new Set(tags)], subTasks: [], projectId: this.taskService.filterProject() || undefined, dueDate: this.dateFor(item.horizon) }));
+  }
+  bulk(action: BulkAction) {
+    const count = action.ids.length;
+    this.safely(() => {
+      if (action.action === 'delete') this.taskService.deleteMany(action.ids);
+      else if (action.action === 'archive') this.taskService.archiveMany(action.ids);
+      else if (action.action === 'done') this.taskService.patchMany(action.ids, { status: 'done' }, count > 1 ? `${count} tâches terminées.` : 'Tâche terminée.');
+      else this.taskService.patchMany(action.ids, task => { const dueDate = this.dateFor(action.action as Horizon); return { dueDate, startDate: dueDate && task.startDate && dayKey(task.startDate) > dayKey(dueDate) ? undefined : task.startDate, status: task.status === 'done' ? 'todo' : task.status }; }, count > 1 ? `${count} tâches replanifiées.` : 'Tâche replanifiée.');
+    });
+  }
+  toggleDone(task: Task) { this.safely(() => this.taskService.updateTaskStatus(task.id, task.status === 'done' ? 'todo' : 'done')); }
+  toggleFocusStep(task: Task, id: string) { this.safely(() => this.taskService.toggleSubTask(task.id, id)); }
+  toggleDetailStep(task: Task, id: string) { this.safely(() => this.taskService.toggleSubTask(task.id, id)); }
+  moveTo(task: Task, horizon: Horizon) {
+    this.safely(() => {
+      if (horizon === 'done') { this.taskService.updateTaskStatus(task.id, 'done'); return; }
+      const dueDate = this.dateFor(horizon);
+      const startDate = task.startDate && dueDate && dayKey(task.startDate) > dayKey(dueDate) ? undefined : task.startDate;
+      this.taskService.updateTask({ ...task, dueDate, startDate, status: task.status === 'done' ? 'todo' : task.status });
+    });
+  }
   getTasksByStatus(status: Status) {
     return status === 'todo' ? this.todoTasks() : status === 'in-progress' ? this.inProgressTasks() : this.doneTasks();
   }
   addTask(status: Status = 'todo') {
-    this.modalError.set('');
-    this.selectedTask = { id: '', title: '', description: '', status, priority: 'medium', tags: [], subTasks: [], createdAt: new Date(), userId: 'default', projectId:this.taskService.filterProject() || undefined };
-    this.modalMode = 'create';
+    this.creating.set({ status, projectId: this.taskService.filterProject() || undefined });
   }
-  handleTaskSelected(task: Task) { this.modalError.set(''); this.selectedTask = task; this.modalMode = 'view'; }
+  createFrom(value: NewTask) {
+    const dueDate = value.when === 'none' ? undefined : new Date();
+    if (dueDate && value.when !== 'today') dueDate.setDate(dueDate.getDate() + (value.when === 'week' ? 7 : 30));
+    const before = new Set(this.taskService.tasks().map(t => t.id));
+    this.safely(() => this.taskService.addTask({ title: value.title, description: value.description, status: value.status, priority: value.priority, projectId: value.projectId, assigneeId: value.assigneeId, dueDate, tags: [], subTasks: [] }));
+    const created = this.taskService.activeTasks().find(t => !before.has(t.id));
+    this.creating.set(null);
+    if (value.open && created) this.handleTaskSelected(created);
+  }
+  handleTaskSelected(task: Task) { this.modalError.set(''); this.selectedTask = null; this.detailTask = task; }
+  currentTask(task: Task) { return this.taskService.tasks().find(item => item.id === task.id) ?? task; }
   handleTaskEdit(task: Task) { this.modalError.set(''); this.selectedTask = task; this.modalMode = 'edit'; }
-  handleTaskDelete(task: Task) { this.modalError.set(''); this.selectedTask = task; this.modalMode = 'delete'; }
+  handleTaskDelete(task: Task) { this.modalError.set(''); this.detailTask = null; this.selectedTask = task; this.modalMode = 'delete'; }
   closeModal() { this.selectedTask = null; }
   safely(action: () => void) {
     try { action(); } catch (error) { this.taskService.notice.set(error instanceof Error ? error.message : 'Action impossible.'); }

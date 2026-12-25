@@ -6,6 +6,7 @@ export function dayKey(value: Date): string {
 export function isOverdue(task: Task, today = new Date()): boolean {
   return task.status !== 'done' && !!task.dueDate && dayKey(task.dueDate) < dayKey(today);
 }
+export function taskKey(task: Pick<Task, 'key' | 'keyPrefix'>): string { return task.key ? `${task.keyPrefix || 'MAAT'}-${task.key}` : ''; }
 export function normalizeTasks(value: unknown): Task[] {
   if (!Array.isArray(value) || value.length > 10000) throw new Error('Maximum 10 000 tâches par sauvegarde.');
   const ids = new Set<string>();
@@ -31,10 +32,19 @@ export function normalizeTasks(value: unknown): Task[] {
       goalId: typeof t.goalId === 'string' ? t.goalId : undefined,
       projectId: typeof t.projectId === 'string' ? t.projectId : undefined,
       order: Number.isFinite(t.order) ? t.order : index, archived: t.archived === true,
+      attachments: Array.isArray(t.attachments) ? t.attachments.filter((a: any) => a && typeof a.id === 'string' && typeof a.name === 'string' && Number.isFinite(a.size) && a.size >= 0 && typeof a.type === 'string').slice(0, 100).map((a: any) => ({ id: a.id.slice(0, 100), name: a.name.slice(0, 255), size: a.size, type: a.type.slice(0, 120), addedAt: Number.isFinite(a.addedAt) ? a.addedAt : Date.now() })) : undefined,
+        comments: Array.isArray(t.comments) ? t.comments.filter((c: any) => c && typeof c.id === 'string' && typeof c.text === 'string' && typeof c.author === 'string').slice(0, 500).map((c: any) => ({
+          id: c.id.slice(0, 100), authorId: typeof c.authorId === 'string' ? c.authorId.slice(0, 100) : '',
+          author: c.author.slice(0, 120), text: c.text.slice(0, 4000), at: Number.isFinite(c.at) ? c.at : 0,
+          reactions: Object.fromEntries(Object.entries(c.reactions && typeof c.reactions === 'object' ? c.reactions : {}).filter(([k, v]) => ['👍','✅','🎉','👀'].includes(k) && Array.isArray(v)).map(([k,v]) => [k,(v as unknown[]).filter(x => typeof x === 'string').slice(0, 1000)]))
+        })) : undefined,
+      key: Number.isSafeInteger(t.key) && t.key > 0 ? t.key : undefined,
+      keyPrefix: typeof t.keyPrefix === 'string' ? t.keyPrefix.slice(0, 20) : undefined,
+      assigneeId: typeof t.assigneeId === 'string' ? t.assigneeId.slice(0, 100) : undefined,
       tags: [...new Set<string>((t.tags ?? []).map((tag: string) => tag.trim().slice(0, 30)).filter(Boolean))].slice(0, 10),
       subTasks: (t.subTasks ?? []).map((sub: any) => {
         if (!sub || typeof sub.id !== 'string' || typeof sub.title !== 'string' || !sub.title.trim()) throw new Error('Sous-tâche invalide.');
-        return { id: sub.id, title: sub.title.trim().slice(0, 200), completed: sub.completed === true };
+        return { id: sub.id, title: sub.title.trim().slice(0, 200), completed: sub.completed === true, description: typeof sub.description === 'string' ? sub.description.slice(0, 2000) : undefined, assignee: typeof sub.assignee === 'string' ? sub.assignee.slice(0, 120) : undefined, parentId: typeof sub.parentId === 'string' ? sub.parentId.slice(0, 100) : undefined };
       })
     };
   });

@@ -48,6 +48,8 @@
     "@supabase/supabase-js": "2.117.2",
     "@tailwindcss/postcss": "^4.1.5",
     "express": "^4.18.2",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "^6.5.438",
     "postcss": "^8.5.3",
     "rxjs": "~7.8.0",
     "tailwindcss": "^4.1.5",
@@ -62,8 +64,8 @@
     "@types/node": "^22.0.0",
     "@vitest/browser-playwright": "4.1.11",
     "playwright": "1.64.0",
-    "vitest": "4.1.11",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "4.1.11"
   },
   "overrides": {
     "http-cache-semantics": "4.3.0"

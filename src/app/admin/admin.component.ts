@@ -10,6 +10,7 @@ import { UiFieldDirective } from '../shared/ui-field.directive';
 import { ModalScrollLockDirective } from '../shared/modal-scroll-lock.directive';
 import { AdminAccess, AdminAccessComponent } from './admin-access.component';
 import { AdminPlatformSettingsComponent } from './admin-platform-settings.component';
+import { AdminCompaniesComponent } from './admin-companies.component';
 
 interface AdminUser { id:string; email:string; createdAt:string; lastSignIn:string|null; confirmed:boolean; admin:boolean; updatedAt:string|null; suspended?:boolean; }
 interface AuditEvent { id:number; action:string; created_at:string; actor_id:string; target_id?:string|null;reason?:string|null;auth_sync?:string|null; }
@@ -18,7 +19,7 @@ interface TeamDetail {team:AdminTeam;members:number;projects:number;accepted:num
 interface PremiumRequest {id:string;userId:string;email:string;requestedTariff:string;paymentReference:string|null;note:string|null;status:string;createdAt:string;}
 interface AdminSnapshot { access?:AdminAccess; users:AdminUser[]; total:number; page:number; workspaces:number; events:AuditEvent[]; auditPage?:number;auditTotal?:number;generatedAt?:string; metrics?:{teams:number;sharedProjects:number;pendingInvitations:number;expiredInvitations:number;acceptedInvitations:number}; }
 
-@Component({selector:'app-admin',standalone:true,imports:[AdminPlatformSettingsComponent,AdminAccessComponent,UiFieldDirective,ModalScrollLockDirective,CommonModule,FormsModule,RouterLink,IconComponent,AvatarComponent,A11yModule],templateUrl:'./admin.component.html'})
+@Component({selector:'app-admin',standalone:true,imports:[AdminCompaniesComponent,AdminPlatformSettingsComponent,AdminAccessComponent,UiFieldDirective,ModalScrollLockDirective,CommonModule,FormsModule,RouterLink,IconComponent,AvatarComponent,A11yModule],templateUrl:'./admin.component.html',styleUrl:'./admin.component.css'})
 export class AdminComponent {
   readonly auth=inject(AuthService);
   readonly snapshot=signal<AdminSnapshot|null>(null);
@@ -43,9 +44,9 @@ export class AdminComponent {
   readonly actionError=signal('');
   section='overview';
   roleFilter='';confirmationFilter='';syncFilter='';auditSearch='';sort='recent';selectedUser:AdminUser|null=null;notice='';
-  readonly sections=[{id:'overview',label:'Vue d’ensemble',icon:'chart'},{id:'users',label:'Utilisateurs',icon:'user'},{id:'collaboration',label:'Collaboration',icon:'team'},{id:'premium',label:'Accès Premium',icon:'shield'},{id:'audit',label:'Journal',icon:'shield'},{id:'settings',label:'Paramètres',icon:'settings'},{id:'access',label:'Rôles et accès',icon:'shield'}];
+  readonly sections=[{id:'overview',label:'Vue d’ensemble',icon:'chart'},{id:'users',label:'Utilisateurs',icon:'user'},{id:'companies',label:'Entreprises',icon:'building'},{id:'collaboration',label:'Collaboration',icon:'team'},{id:'premium',label:'Accès Premium',icon:'shield'},{id:'audit',label:'Journal',icon:'shield'},{id:'settings',label:'Paramètres',icon:'settings'},{id:'access',label:'Rôles et accès',icon:'shield'}];
   private generation=0;
-  allowedSections(){const access=this.snapshot()?.access;if(!access)return this.sections.filter(s=>s.id!=='access'&&s.id!=='premium');const scope:Record<string,string>={overview:'overview',users:'users_read',collaboration:'teams_read',premium:'users_manage',audit:'audit_read',settings:'settings_read'};return this.sections.filter(s=>s.id==='access'?true:access.isPrincipal||access.permissions.includes(scope[s.id]));}
+  allowedSections(){const access=this.snapshot()?.access;if(!access)return this.sections.filter(s=>s.id!=='access'&&s.id!=='premium'&&s.id!=='companies');const scope:Record<string,string>={overview:'overview',users:'users_read',collaboration:'teams_read',premium:'users_manage',audit:'audit_read',settings:'settings_read'};return this.sections.filter(s=>s.id==='companies'?access.isPrincipal:s.id==='access'?true:access.isPrincipal||access.permissions.includes(scope[s.id]));}
   selectSection(id:string){if(!this.allowedSections().some(s=>s.id===id))return;this.section=id;this.selectedUser=null;if(id==='collaboration'&&!this.teamDirectory())void this.loadTeams(1);if(id==='premium')void this.loadPremiumRequests();}
   constructor() {
     inject(DestroyRef).onDestroy(()=>this.clearAuditExport());

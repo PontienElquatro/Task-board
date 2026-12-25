@@ -4,11 +4,14 @@ import { AppComponent } from './app.component';
 import { signal } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
 import { CloudStorageProvider } from './providers/cloud-storage.provider';
+import { STORAGE_PROVIDER } from './providers/storage.provider';
 describe('AppComponent', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [AppComponent],
-            providers: [provideRouter([]), { provide: CloudStorageProvider, useValue: {
+            providers: [provideRouter([]), { provide: STORAGE_PROVIDER, useValue: {
+                getItem: () => null, setItem: () => undefined, removeItem: () => undefined
+            } }, { provide: CloudStorageProvider, useValue: {
                 auth: {
                     initializing: signal(false), user: signal(null), sessionError: signal(''),
                     displayName: () => 'Compte test', avatarUrl: () => null, adminAccess: () => false,

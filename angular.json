@@ -27,7 +27,12 @@
               }
             ],
             "styles": [
-              "src/styles.css"
+              "src/styles.css",
+              "src/design/fonts.css",
+              "src/design/tokens.css",
+              "src/design/board.css",
+              "src/design/public.css",
+              "src/design/identity.css"
             ],
             "scripts": [],
             "server": "src/main.server.ts",

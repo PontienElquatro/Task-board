@@ -13,7 +13,9 @@ import { DismissMenuDirective } from '../shared/dismiss-menu.directive';
 import { AvatarComponent } from '../shared/avatar.component';
 import { ThemeService } from '../services/theme.service';
 import { PlatformSettingsService } from '../services/platform-settings.service';
-@Component({selector:'app-account-bar',standalone:true,imports:[DismissMenuDirective,AvatarComponent,IconComponent,CommonModule,RouterLink,SyncConflictComponent,DeviceRestoreComponent,BrandComponent,NotificationsComponent],template: `
+import { CommandPaletteService } from '../command/command-palette.service';
+import { CollabInboxComponent } from '../collab/collab-inbox.component';
+@Component({selector:'app-account-bar',standalone:true,imports:[CollabInboxComponent,DismissMenuDirective,AvatarComponent,IconComponent,CommonModule,RouterLink,SyncConflictComponent,DeviceRestoreComponent,BrandComponent,NotificationsComponent],template: `
 @if (cloud.conflict()) {
   @defer (on immediate) {
     <app-sync-conflict />
@@ -33,6 +35,8 @@ import { PlatformSettingsService } from '../services/platform-settings.service';
     class="absolute inset-x-4 top-full z-50 mt-2 flex flex-wrap items-center gap-3 rounded-2xl border border-blue-100 bg-white p-3 shadow-xl dark:border-indigo-900 dark:bg-gray-900 sm:static sm:mt-0 sm:flex sm:flex-nowrap sm:gap-2 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none dark:sm:bg-transparent"
     (keydown.escape)="mobileMenuOpen.set(false);mobileMenuButton.focus()">
     <span class="w-full text-xs font-semibold text-blue-700 dark:text-blue-300 sm:hidden">Actions du compte</span>
+    <button type="button" class="group/search inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-50 px-3 text-blue-700 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-600 dark:bg-blue-950 dark:text-blue-200" (click)="palette.open()" aria-label="Rechercher ou lancer une commande (Ctrl+K)"><app-icon name="search" /><span class="hidden text-sm sm:inline">Rechercher</span><kbd class="hidden text-xs opacity-70 lg:inline">Ctrl K</kbd></button>
+    <app-collab-inbox />
     <button type="button" class="group/theme inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 transition-colors duration-200 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-indigo-950 dark:text-blue-200 dark:hover:bg-indigo-900 motion-reduce:transition-none" (click)="theme.toggleDarkMode()" [attr.aria-label]="theme.darkMode() ? 'Activer le thème clair' : 'Activer le thème sombre'" [title]="theme.darkMode() ? 'Activer le thème clair' : 'Activer le thème sombre'"><app-icon [name]="theme.darkMode() ? 'sun' : 'moon'" class="transition-transform duration-200 group-hover/theme:-rotate-12 motion-reduce:transform-none motion-reduce:transition-none" /></button>
     <app-notifications />
     <button *ngIf="cloud.auth.user()" class="group/logout inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 transition-colors duration-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-red-950 dark:hover:text-red-300 motion-reduce:transition-none" [title]="signingOut() ? 'Déconnexion…' : 'Se déconnecter'" [attr.aria-busy]="signingOut()" [disabled]="signingOut()" (click)="signOut()"><app-icon name="logout" class="transition-transform duration-200 group-hover/logout:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none" /><span class="sr-only">{{signingOut() ? 'Déconnexion…' : 'Déconnexion'}}</span></button>
@@ -92,6 +96,7 @@ import { PlatformSettingsService } from '../services/platform-settings.service';
   }
 }`})
 export class AccountBarComponent {
+  readonly palette = inject(CommandPaletteService);
   readonly router = inject(Router);
   private readonly injector = inject(Injector);
   @ViewChild('mobileMenuButton') private mobileButton?:ElementRef<HTMLButtonElement>;

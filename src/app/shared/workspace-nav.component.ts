@@ -19,7 +19,8 @@ export class WorkspaceNavComponent {
  {symbol:'board',path:'/board',label:'Mon tableau',icon:'M3 4h18v16H3z M9 4v16 M15 4v16'},
  {symbol:'folder',path:'/projects',label:'Mes projets',icon:'M3 7V4h7l2 3h9v13H3z'},
  {symbol:'calendar',path:'/calendar',label:'Calendrier',icon:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4'},
- {symbol:'chart',path:'/dashboard',label:'Vue d’ensemble',icon:'M4 20h16 M6 16V9 M12 16V4 M18 16v-4'},
+ {symbol:'chart',path:'/dashboard',label:'Accueil',icon:'M4 20h16 M6 16V9 M12 16V4 M18 16v-4'},
  {symbol:'team',path:'/team',label:'Équipe',icon:'M16 21v-3a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v3 M12 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M22 21v-3a4 4 0 0 0-3-4 M16 3a3 3 0 0 1 0 6'},
+ {symbol:'team',path:'/espaces-entreprise',label:'Mes entreprises',icon:''},
  {symbol:'settings',path:'/settings',label:'Paramètres',icon:'M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4'}];
 }

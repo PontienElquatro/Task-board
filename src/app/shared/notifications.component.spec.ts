@@ -18,6 +18,70 @@ describe('Notification filter isolation', () => {
         expect(createChannel).toHaveBeenCalledTimes(1);
     });
 });
+describe('Notification background refresh', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    function setup() {
+        let inserted: (() => void) | undefined;
+        let updated: (() => void) | undefined;
+        let subscribed: ((status: string) => void) | undefined;
+        const channel: any = {
+            on: (_event: string, filter: { event: string }, callback: () => void) => {
+                if (filter.event === 'INSERT') inserted = callback;
+                if (filter.event === 'UPDATE') updated = callback;
+                return channel;
+            },
+            subscribe: (callback: (status: string) => void) => { subscribed = callback; return channel; }
+        };
+        const auth = { user: signal({ id: 'account-a' }), client: { channel: () => channel, removeChannel: vi.fn() } };
+        TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'browser' }, { provide: AuthService, useValue: auth }] });
+        const component = TestBed.runInInjectionContext(() => new NotificationsComponent());
+        const load = vi.spyOn(component, 'load').mockResolvedValue(undefined);
+        TestBed.tick();
+        load.mockClear();
+        return { component, load, insert: () => inserted?.(), update: () => updated?.(), subscribe: (status: string) => subscribed?.(status) };
+    }
+
+    it('pauses interval and Realtime fetches while hidden, then reconciles on return', () => {
+        vi.useFakeTimers();
+        const original = Object.getOwnPropertyDescriptor(document, 'hidden');
+        let hidden = false;
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        const state = setup();
+        try {
+            hidden = true;
+            state.insert();
+            state.update();
+            state.subscribe('SUBSCRIBED');
+            vi.advanceTimersByTime(120_000);
+            expect(state.load).not.toHaveBeenCalled();
+
+            hidden = false;
+            document.dispatchEvent(new Event('visibilitychange'));
+            expect(state.load).toHaveBeenCalledTimes(1);
+        } finally {
+            if (original) Object.defineProperty(document, 'hidden', original);
+            else delete (document as { hidden?: boolean }).hidden;
+        }
+    });
+
+    it('keeps manual refresh available while hidden', async () => {
+        const original = Object.getOwnPropertyDescriptor(document, 'hidden');
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        const state = setup();
+        try {
+            await state.component.load(true);
+            expect(state.load).toHaveBeenCalledWith(true);
+        } finally {
+            if (original) Object.defineProperty(document, 'hidden', original);
+            else delete (document as { hidden?: boolean }).hidden;
+        }
+    });
+});
 describe('Notification dismissal', () => {
     let component: NotificationsComponent;
     let query: any;

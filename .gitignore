@@ -33,6 +33,8 @@ yarn-error.log
 .sass-cache/
 /connect.lock
 /coverage
+/.vitest-attachments/
+**/__screenshots__/
 /outputs/
 /src/app/core/config/app-config.generated.ts
 /libpeerconnection.log

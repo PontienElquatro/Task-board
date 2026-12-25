@@ -15,6 +15,8 @@ const paths: Record<string,string> = {
  chevron:'m6 9 6 6 6-6', close:'m6 6 12 12 M18 6 6 18',
  check:'m5 12 4 4L19 6', plus:'M12 5v14 M5 12h14',
  board:'M3 4h18v16H3z M9 4v16 M15 4v16',
+ flow:'M4 6h16 M4 12h10 M4 18h16 M18 10l2 2-2 2',
+ target:'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10 M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
  folder:'M3 7V4h7l2 3h9v13H3z',
  calendar:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4',
  chart:'M4 20h16 M6 16V9 M12 16V4 M18 16v-4',

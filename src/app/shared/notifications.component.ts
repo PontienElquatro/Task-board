@@ -7,10 +7,10 @@ import { AvatarComponent } from './avatar.component';
 import { DismissMenuDirective } from './dismiss-menu.directive';
 interface Notification {id:string;title:string;team_id:string;project_id:string;task_id:string;subtask_id?:string|null;read_at:string|null;created_at:string;actor_name?:string|null;actor_avatar_url?:string|null;project_name?:string|null;}
 @Component({selector:'app-notifications',standalone:true,imports:[DismissMenuDirective,IconComponent,CommonModule,RouterLink,AvatarComponent],template:`
-<details appDismissMenu *ngIf="auth.user()" class="group/notifications relative" #menu (toggle)="menu.open && load()">
+<details appDismissMenu *ngIf="auth.user()" class="group/notifications relative" #menu (toggle)="menu.open && load(true)">
  <summary aria-label="Ouvrir les notifications" class="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl border border-transparent bg-blue-50 px-3 text-sm text-blue-700 transition-all duration-200 hover:border-blue-200 hover:bg-blue-100 hover:shadow-sm motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:bg-blue-950 dark:text-blue-200 dark:hover:border-blue-800 dark:hover:bg-blue-900 [&::-webkit-details-marker]:hidden"><app-icon name="bell" class="origin-top text-blue-600 transition-transform duration-200 group-hover/notifications:-rotate-12 group-focus-within/notifications:-rotate-12 dark:text-blue-300 motion-reduce:transform-none motion-reduce:transition-none" /><span class="sr-only">Notifications</span> <span *ngIf="unread()" class="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-semibold text-white ring-2 ring-white dark:ring-gray-800">{{unread()}}</span></summary>
  <section class="fixed inset-x-4 top-20 z-50 grid max-h-[calc(100dvh-6rem)] gap-2 overflow-y-auto overscroll-contain rounded-2xl border border-blue-100 bg-white p-4 shadow-xl lg:absolute lg:inset-x-auto lg:right-0 lg:top-full lg:mt-2 lg:max-h-[70dvh] lg:w-96 dark:border-indigo-900 dark:bg-gray-900" aria-label="Vos notifications">
-  <header class="flex items-center justify-between border-b border-blue-100 pb-2 dark:border-indigo-900"><h2 class="text-sm font-semibold text-indigo-950 dark:text-gray-100">Notifications</h2><div class="flex gap-1"><button class="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-blue-300 dark:hover:bg-blue-950" aria-label="Actualiser les notifications" (click)="load()"><app-icon name="refresh" /></button><button class="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-gray-300 dark:hover:bg-gray-800" aria-label="Fermer les notifications" (click)="menu.open=false;menu.querySelector('summary')?.focus()"><app-icon name="close" /></button></div></header><p *ngIf="error()" role="status" class="text-xs text-red-700 dark:text-red-300">{{error()}}</p>
+  <header class="flex items-center justify-between border-b border-blue-100 pb-2 dark:border-indigo-900"><h2 class="text-sm font-semibold text-indigo-950 dark:text-gray-100">Notifications</h2><div class="flex gap-1"><button class="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-blue-300 dark:hover:bg-blue-950" aria-label="Actualiser les notifications" (click)="load(true)"><app-icon name="refresh" /></button><button class="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-gray-300 dark:hover:bg-gray-800" aria-label="Fermer les notifications" (click)="menu.open=false;menu.querySelector('summary')?.focus()"><app-icon name="close" /></button></div></header><p *ngIf="error()" role="status" class="text-xs text-red-700 dark:text-red-300">{{error()}}</p>
   <p role="status" class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400"><span class="h-2 w-2 rounded-full" [class.bg-green-500]="live()" [class.bg-amber-500]="!live()"></span>{{live() ? 'En direct' : 'Actualisation de secours'}}</p>
   <div class="flex gap-2 rounded-xl bg-blue-50 p-1 dark:bg-indigo-950" role="group" aria-label="Filtrer les notifications">
    <button type="button" class="min-h-11 flex-1 rounded-lg px-3 text-sm font-semibold text-blue-800 dark:text-blue-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600" [class.bg-white]="filter()==='all'" [class.dark:bg-gray-800]="filter()==='all'" [attr.aria-pressed]="filter()==='all'" (click)="setFilter('all')">Toutes</button>
@@ -36,19 +36,32 @@ export class NotificationsComponent {
   const account=this.auth.user()?.id;const epoch=++this.epoch;
   this.items.set([]);this.error.set('');this.live.set(false);this.busy.set(false);this.confirmClear.set(false);this.filter.set('all');this.unreadCount.set(0);
   if(!account||!isPlatformBrowser(this.platform))return;
+  const doc=typeof document==='undefined'?null:document;
+  const refreshAutomatically=()=>{
+   if(epoch!==this.epoch)return;
+   if(doc?.hidden)return;
+   void this.load();
+  };
+  const onVisibilityChange=()=>{
+   if(!doc||doc.hidden)return;
+   // Reconcile on every foreground transition, including missed Realtime events.
+   void this.load();
+  };
+  doc?.addEventListener('visibilitychange',onVisibilityChange);
   // Track the account only: load() reads the filter synchronously.
   // Tracking that read would reset the entire panel whenever the filter changes.
   untracked(()=>void this.load());
   const channel=this.auth.client.channel('notifications-'+account+'-'+epoch)
-   .on('postgres_changes',{event:'INSERT',schema:'public',table:'taskboard_notifications',filter:'user_id=eq.'+account},()=>{if(epoch===this.epoch)void this.load();})
-   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'taskboard_notifications',filter:'user_id=eq.'+account},()=>{if(epoch===this.epoch)void this.load();})
-   .subscribe(status=>{if(epoch!==this.epoch)return;this.live.set(status==='SUBSCRIBED');if(status==='SUBSCRIBED')void this.load();});
-  const timer=setInterval(()=>void this.load(),60000);
-  cleanup(()=>{this.epoch++;clearInterval(timer);void this.auth.client.removeChannel(channel);});
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'taskboard_notifications',filter:'user_id=eq.'+account},refreshAutomatically)
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'taskboard_notifications',filter:'user_id=eq.'+account},refreshAutomatically)
+   .subscribe(status=>{if(epoch!==this.epoch)return;this.live.set(status==='SUBSCRIBED');if(status==='SUBSCRIBED')refreshAutomatically();});
+  const timer=setInterval(refreshAutomatically,60000);
+  cleanup(()=>{this.epoch++;clearInterval(timer);doc?.removeEventListener('visibilitychange',onVisibilityChange);void this.auth.client.removeChannel(channel);});
  });}
  unread(){return this.unreadCount();}
- setFilter(value:'all'|'unread'){if(this.filter()===value)return;this.filter.set(value);void this.load();}
- async load(){
+ setFilter(value:'all'|'unread'){if(this.filter()===value)return;this.filter.set(value);void this.load(true);}
+ async load(force=false){
+  if(!force&&isPlatformBrowser(this.platform)&&typeof document!=='undefined'&&document.hidden)return;
   const account=this.auth.user()?.id,epoch=this.epoch,request=++this.request;if(!account)return;
   let query=this.auth.client.from('taskboard_notifications').select('id,title,team_id,project_id,task_id,subtask_id,read_at,created_at,actor_name,actor_avatar_url,project_name').eq('user_id',account).is('dismissed_at',null);
   if(this.filter()==='unread')query=query.is('read_at',null);

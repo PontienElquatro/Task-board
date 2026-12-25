@@ -11,3 +11,6 @@
   <app-public-footer *ngIf="publicLayout()" />
 </div>
 <app-toast />
+@defer (when palette.isOpen()) {
+  <app-command-palette />
+}

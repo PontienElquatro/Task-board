@@ -8,7 +8,7 @@ describe('Navigation commune Ma’at', () => {
         const fixture = TestBed.createComponent(WorkspaceNavComponent);
         fixture.detectChanges();
         const nav = fixture.nativeElement as HTMLElement;
-        const destinations = ['/team-projects', '/board', '/projects', '/calendar', '/dashboard', '/team', '/settings', '/help'];
+        const destinations = ['/team-projects', '/board', '/projects', '/calendar', '/dashboard', '/team', '/espaces-entreprise', '/settings', '/help'];
         for (const path of destinations)
             expect(nav.querySelector('a[href="' + path + '"]')).toBeTruthy();
         expect(nav.querySelector('nav')?.getAttribute('aria-label')).toBe('Navigation principale');
