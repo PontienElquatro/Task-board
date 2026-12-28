@@ -12,39 +12,28 @@ function confirmedPreferences(data: unknown): Preferences {
 }
 
 @Component({ standalone: true, selector: 'app-notification-preferences', imports: [CommonModule], template: `
-<article class="rounded-2xl border border-blue-100 bg-white p-6 dark:border-indigo-900 dark:bg-gray-900" [attr.aria-busy]="loading() || saving()">
-  <h2 class="text-lg font-semibold">Mes notifications</h2>
-  <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">Choisissez les notifications de collaboration à recevoir dans la cloche. Vos choix suivent votre compte sur tous vos appareils.</p>
-  <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">Ils concernent les prochaines notifications, sans supprimer votre historique. Les emails d’invitation et de sécurité ne sont pas modifiés.</p>
-  <p *ngIf="!auth.user()" class="mt-4 text-sm">Connectez-vous pour gérer vos préférences.</p>
-  <p *ngIf="loading()" role="status" class="mt-4 text-sm">Chargement des préférences…</p>
-  <p *ngIf="error()" role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{{error()}}</p>
-  <button *ngIf="auth.user() && !loaded() && !loading()" type="button" class="secondary mt-3 min-h-11" (click)="load()">Réessayer</button>
-  <fieldset class="mt-6 grid gap-3" [disabled]="!loaded() || loading() || saving() || !auth.user()">
+<section class="sx-card" [attr.aria-busy]="loading() || saving()">
+  <header class="sx-head"><h2>Notifications</h2><p>Choisissez ce qui apparaît dans la cloche. Vos choix suivent votre compte sur tous vos appareils.</p></header>
+  <p *ngIf="!auth.user()" class="sx-body sx-note">Connectez-vous pour gérer vos préférences.</p>
+  <p *ngIf="loading()" role="status" class="sx-body sx-note">Chargement des préférences…</p>
+  <p *ngIf="error()" role="alert" class="sx-body sx-err">{{error()}}</p>
+  <div *ngIf="auth.user() && !loaded() && !loading()" class="sx-body"><button type="button" class="secondary" (click)="load()">Réessayer</button></div>
+  <fieldset class="sx-fs" [disabled]="!loaded() || loading() || saving() || !auth.user()">
     <legend class="sr-only">Notifications de collaboration</legend>
-    <label class="flex min-h-16 cursor-pointer items-center justify-between gap-4 rounded-xl border border-blue-100 p-4 dark:border-indigo-900">
-      <span><span class="block font-semibold">Assignations reçues</span><span class="mt-1 block text-sm text-gray-600 dark:text-gray-300">Quand une tâche ou sous-tâche vous est attribuée.</span></span>
-      <input type="checkbox" class="h-5 w-5 shrink-0 accent-blue-600" [checked]="draft().assignments" (change)="change('assignments', $event)" />
-    </label>
-    <label class="flex min-h-16 cursor-pointer items-center justify-between gap-4 rounded-xl border border-blue-100 p-4 dark:border-indigo-900">
-      <span><span class="block font-semibold">Travail terminé</span><span class="mt-1 block text-sm text-gray-600 dark:text-gray-300">Quand un membre termine un travail que vous lui avez confié, ou dont vous êtes le destinataire.</span></span>
-      <input type="checkbox" class="h-5 w-5 shrink-0 accent-blue-600" [checked]="draft().completions" (change)="change('completions', $event)" />
-    </label>
+    <label class="sx-row sx-tog"><span class="sx-row-t"><b>Assignations reçues</b><span>Quand une tâche ou une sous-tâche vous est attribuée.</span></span>
+      <input type="checkbox" role="switch" class="sx-sw" [checked]="draft().assignments" (change)="change('assignments', $event)" /></label>
+    <label class="sx-row sx-tog"><span class="sx-row-t"><b>Travail terminé</b><span>Quand un membre termine un travail que vous lui avez confié.</span></span>
+      <input type="checkbox" role="switch" class="sx-sw" [checked]="draft().completions" (change)="change('completions', $event)" /></label>
   </fieldset>
-  <fieldset class="mt-6 grid gap-3" [disabled]="!loaded() || loading() || saving() || !auth.user()">
-    <legend class="font-semibold">Notifications par email — en préparation</legend>
-    <p class="text-sm leading-6 text-gray-600 dark:text-gray-300">Les envois ne sont pas encore activés. Vous pouvez enregistrer votre choix dès maintenant ; aucun email d’attribution ne sera envoyé pour le moment. Ce choix est indépendant de la cloche.</p>
-    <label class="flex min-h-16 cursor-pointer items-center justify-between gap-4 rounded-xl border border-blue-100 p-4 dark:border-indigo-900">
-      <span><span class="block font-semibold">Attributions par email</span><span class="mt-1 block text-sm text-gray-600 dark:text-gray-300">À l’activation du service, recevoir un email pour les prochaines tâches et sous-tâches attribuées par un autre membre. Désactivé par défaut, modifiable à tout moment.</span></span>
-      <input type="checkbox" class="h-5 w-5 shrink-0 accent-blue-600" [checked]="draft().email_assignments" (change)="change('email_assignments', $event)" />
-    </label>
-  </fieldset>
-  <div class="mt-5 flex flex-wrap gap-3">
-    <button type="button" class="primary min-h-11 disabled:opacity-50" [disabled]="!loaded() || saving() || !dirty()" (click)="save()">{{saving() ? 'Enregistrement…' : 'Enregistrer mes préférences'}}</button>
-    <button type="button" class="secondary min-h-11" [disabled]="!loaded() || saving() || !dirty()" (click)="cancel()">Annuler les changements</button>
-  </div>
-  <p *ngIf="success()" role="status" class="mt-4 text-sm text-emerald-700 dark:text-emerald-300">{{success()}}</p>
-</article>` })
+  <footer class="sx-foot" [class.is-dirty]="dirty()">
+    <span class="sx-note" *ngIf="dirty(); else clean">Modifications non enregistrées</span>
+    <ng-template #clean><span class="sx-note">Les e-mails d’invitation et de sécurité ne changent pas.</span></ng-template>
+    <span class="sx-spacer"></span>
+    <button type="button" class="quiet" *ngIf="dirty()" [disabled]="!loaded() || saving()" (click)="cancel()">Annuler</button>
+    <button type="button" class="primary" [disabled]="!loaded() || saving() || !dirty()" (click)="save()">{{saving() ? 'Enregistrement…' : 'Enregistrer'}}</button>
+  </footer>
+  <p *ngIf="success()" role="status" class="sx-body sx-ok">{{success()}}</p>
+</section>` })
 export class NotificationPreferencesComponent {
   readonly auth = inject(AuthService);
   readonly draft = signal<Preferences>(defaults());

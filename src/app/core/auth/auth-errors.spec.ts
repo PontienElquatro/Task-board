@@ -16,7 +16,7 @@ describe('safe authentication messages', () => {
     expect(authErrorMessage({code, message:'sensitive provider details'}, 'fallback')).toContain(expected);
   });
   it('distinguishes network, rate limit and service failures', () => {
-    expect(authErrorMessage(new TypeError('private URL'), 'fallback')).toContain('connexion internet');
+    expect(authErrorMessage(new TypeError('private URL'), 'fallback')).toContain('réseau ou le service');
     expect(authErrorMessage({status:429}, 'fallback')).toContain('Trop de tentatives');
     expect(authErrorMessage({status:503}, 'fallback')).toContain('temporairement indisponible');
   });

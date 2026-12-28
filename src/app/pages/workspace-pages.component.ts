@@ -48,6 +48,13 @@ export class PresentationComponent {
 
 @Component({standalone:true,imports:[UiFieldDirective,...imports,ModalScrollLockDirective,A11yModule,FormsModule,IconComponent,DismissMenuDirective],templateUrl:'./projects.component.html'})
 export class ProjectsComponent {
+ readonly sheet=signal<string|null>(null);
+ readonly sheetProject=computed(()=>this.projects.projects().find(p=>p.id===this.sheet())??null);
+ readonly sheetTasks=computed(()=>this.tasks.activeTasks().filter(t=>t.projectId===this.sheet()).sort((a,b)=>(a.status==='done'?1:0)-(b.status==='done'?1:0)||(a.dueDate?.getTime()??9e15)-(b.dueDate?.getTime()??9e15)));
+ sheetCount(s:string){return this.sheetTasks().filter(t=>t.status===s).length;}
+ sheetLate(){return this.sheetTasks().filter(t=>isOverdue(t)).length;}
+ sheetNext(){return this.sheetTasks().find(t=>t.status!=='done'&&t.dueDate)??null;}
+
  private readonly router=inject(Router);
  guidedCreation=false;
  constructor(){this.guidedCreation=inject(ActivatedRoute).snapshot.queryParamMap.get('create')==='project';this.projectForm=this.guidedCreation;}
@@ -73,8 +80,13 @@ export class ProjectsComponent {
 export {localDayKey,calendarDays} from '../core/calendar';
 @Component({standalone:true,providers:[CalendarTeamService],imports:[UiFieldDirective,...imports,A11yModule,ModalScrollLockDirective,AvatarComponent,FormsModule,IconComponent,TaskModalComponent],templateUrl:'./calendar.component.html'})
 export class CalendarComponent {
+ readonly filtersOpen=signal(false);
+ readonly views=[{id:'month' as const,label:'Mois'},{id:'week' as const,label:'Semaine'},{id:'agenda' as const,label:'Agenda'},{id:'timeline' as const,label:'Chronologie'}];
+ readonly activeFilters=computed(()=>[this.project(),this.scope(),this.statusFilter(),this.assigneeFilter(),this.includeDone()?'x':''].filter(Boolean).length);
+ readonly timeline=computed(()=>{const days=this.days().filter((d):d is Date=>!!d);const rows=this.filtered().filter(t=>t.startDate||t.dueDate).map(t=>{const a=t.startDate??t.dueDate!;const z=t.dueDate??t.startDate!;const first=days.findIndex(d=>scheduledOn(t,d));let last=-1;days.forEach((d,i)=>{if(scheduledOn(t,d))last=i;});return {task:t,from:first,to:last,s:a.getTime(),z:z.getTime()};}).filter(r=>r.from>=0).sort((x,y)=>x.s-y.s);return {days,rows};});
+
  private readonly storage=inject(STORAGE_PROVIDER);
- readonly projects=inject(ProjectService); readonly view=signal<'month'|'week'|'agenda'>('month');readonly query=signal('');readonly project=signal('');readonly includeDone=signal(false);readonly selectedDay=signal(localDayKey(new Date()));
+ readonly projects=inject(ProjectService); readonly view=signal<'month'|'week'|'agenda'|'timeline'>('month');readonly query=signal('');readonly project=signal('');readonly includeDone=signal(false);readonly selectedDay=signal(localDayKey(new Date()));
  readonly teamCalendar=inject(CalendarTeamService); readonly scope=signal('');readonly statusFilter=signal('');readonly assigneeFilter=signal('');
  readonly allTasks=computed<CalendarTask[]>(()=>[...this.tasks.activeTasks(),...this.teamCalendar.tasks()]);
  readonly projectOptions=computed(()=>[...this.projects.projects().filter(p=>!p.archived).map(p=>({id:p.id,title:p.title+' · Personnel'})),...this.teamCalendar.projects().map(p=>({id:'team:'+p.id,title:p.title+' · Équipe'}))]);
@@ -110,28 +122,92 @@ export class CalendarComponent {
 
 @Component({standalone:true,imports:[UiFieldDirective,...imports,FormsModule,AvatarComponent,NotificationPreferencesComponent,SessionSecurityComponent,AccountDeletionComponent],template:`
 <app-page-shell
-    [title]="adminContext ? 'Mon profil administrateur' : 'Mon compte et paramètres'"
-    [description]="adminContext ? 'Les informations et la sécurité de votre compte administrateur.' : 'Votre profil, votre sécurité et les préférences de cet appareil.'">
-    <a *ngIf="adminContext" routerLink="/admin"
-      class="mb-4 inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-blue-300">
-      ← Retour à la console d’administration
-    </a>
- <div class="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-900 dark:from-gray-950 dark:to-indigo-950 p-6 text-white"><app-avatar class="h-16 w-16" [name]="auth.displayName()" [url]="auth.avatarUrl()" /><div><p class="text-xs text-blue-100">{{adminContext ? 'VOTRE COMPTE ADMINISTRATEUR' : 'VOTRE COMPTE MA’AT'}}</p><h2 class="mt-1 text-xl font-semibold">{{auth.displayName()}}</h2><p class="mt-1 text-sm text-blue-100">Un profil reconnaissable. Un espace à votre image.</p></div></div>
- <nav aria-label="Sections des paramètres" class="mb-6 flex flex-wrap gap-2"><button *ngFor="let item of settingSections.concat([notificationSection])" class="min-h-11 rounded-xl border border-blue-100 px-4 py-2 text-sm font-medium dark:border-indigo-900" [class.bg-blue-600]="section===item.id" [class.text-white]="section===item.id" [attr.aria-pressed]="section===item.id" (click)="section=item.id">{{item.label}}</button></nav>
- <p *ngIf="!auth.user()" class="mb-4 rounded-xl bg-blue-50 p-4 text-sm text-blue-800 dark:bg-blue-950 dark:text-blue-200">Connectez-vous pour modifier votre profil et votre photo. L’apparence reste accessible sans compte.</p>
- <section class="grid gap-4">
-  <app-notification-preferences *ngIf="section==='notifications'" />
-  <app-session-security *ngIf="section==='security'" />
-  <app-account-deletion *ngIf="section==='security'" />
-  <article *ngIf="section==='profile'" class="rounded-2xl border border-blue-100 bg-white p-6 dark:border-indigo-900 dark:bg-gray-900"><h2 class="text-lg font-semibold">Mon profil</h2><p class="mt-2 text-sm text-gray-600 dark:text-gray-300">Votre nom et votre photo vous identifient dans votre espace et vos équipes.</p>
-<form #profileForm="ngForm" class="mt-6 grid max-w-3xl gap-4" [attr.aria-busy]="busy" (ngSubmit)="profileForm.valid && saveProfile()"><div class="grid gap-4 sm:grid-cols-2"><label class="grid gap-2 text-sm font-medium" for="profile-first">Prénom<input appUiField id="profile-first" name="firstName" [(ngModel)]="firstName" maxlength="80" autocomplete="given-name" class="min-h-11 rounded-xl border border-blue-100 bg-white p-3 dark:border-indigo-900 dark:bg-gray-800" /></label><label class="grid gap-2 text-sm font-medium" for="profile-last">Nom<input appUiField id="profile-last" name="lastName" [(ngModel)]="lastName" maxlength="80" autocomplete="family-name" class="min-h-11 rounded-xl border border-blue-100 bg-white p-3 dark:border-indigo-900 dark:bg-gray-800" /></label></div><p class="text-xs text-gray-500 dark:text-gray-400">Votre prénom et votre nom identifient votre profil dans les équipes. Sans changement, votre nom actuel est conservé.</p><label *ngIf="!firstName.trim() && !lastName.trim()" class="grid gap-2 text-sm font-medium" for="profile-name">Nom d’affichage<input appUiField id="profile-name" name="displayName" [(ngModel)]="displayName" maxlength="80" class="min-h-11 rounded-lg border border-gray-300 bg-white p-3 dark:border-gray-600 dark:bg-gray-800" placeholder="Votre nom" /></label><label class="grid gap-2 text-sm font-medium" for="profile-email">Adresse email (confirmation requise après modification)<input appUiField id="profile-email" name="email" #profileEmail="ngModel" [(ngModel)]="email" type="email" required [disabled]="busy || !auth.user()" class="min-h-11 rounded-lg border border-gray-300 bg-white p-3 dark:border-gray-600 dark:bg-gray-800" /></label><p *ngIf="profileEmail.invalid && profileEmail.touched" role="alert" class="text-sm text-red-700 dark:text-red-300">Saisissez une adresse email valide.</p><div class="flex flex-wrap items-center gap-3"><button class="primary min-h-11 w-full sm:w-auto" type="submit" [disabled]="busy || !auth.user() || profileForm.invalid">{{busy ? 'Enregistrement…' : 'Enregistrer le profil'}}</button><span *ngIf="message" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{{message}}</span></div></form>
-   <div class="mt-6 border-t border-gray-200 pt-4 dark:border-gray-700"><h3 class="font-semibold">Photo de profil</h3><div class="mt-3 flex flex-wrap items-center gap-4"><img *ngIf="auth.avatarUrl(); else initials" [src]="auth.avatarUrl()" alt="Photo de profil" class="h-16 w-16 rounded-full object-cover" /><ng-template #initials><span class="flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 text-lg font-semibold text-blue-700 dark:bg-blue-900 dark:text-blue-200">{{auth.initials()}}</span></ng-template><div class="grid gap-2"><label for="avatar-file" class="secondary min-h-11 cursor-pointer">Choisir une image<input id="avatar-file" [disabled]="busy || !auth.user()" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" (change)="uploadAvatar($event)" /></label><details *ngIf="auth.avatarUrl()" #photoRemoval class="rounded-xl border border-red-100 p-3 dark:border-red-900"><summary class="min-h-11 cursor-pointer py-3 text-sm font-medium text-red-700 focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-red-300">Supprimer la photo</summary><p class="mt-2 text-sm">Votre photo sera remplacee par vos initiales.</p><div class="mt-3 flex flex-wrap gap-2"><button type="button" class="secondary min-h-11" [disabled]="busy" (click)="photoRemoval.open=false">Conserver la photo</button><button type="button" class="min-h-11 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50" [disabled]="busy" (click)="removeAvatar()">{{busy ? 'Suppression…' : 'Confirmer la suppression'}}</button></div></details></div></div><p class="mt-2 text-xs text-gray-600 dark:text-gray-300">JPG, PNG ou WebP, 2 Mo maximum.</p></div>
-  </article>
- <article *ngIf="section==='appearance'" class="rounded-2xl border border-blue-100 bg-white p-6 dark:border-indigo-900 dark:bg-gray-900"><h2 class="text-lg font-semibold">Apparence</h2><p class="my-4 text-sm leading-6 text-gray-600 dark:text-gray-300">Préférence conservée sur cet appareil. Personnalisez les cartes sans changer la typographie ni les couleurs de navigation Ma’at.</p><button class="secondary min-h-11" [attr.aria-pressed]="theme.darkMode()" (click)="theme.toggleDarkMode()">{{theme.darkMode() ? 'Passer au thème clair' : 'Passer au thème sombre'}}</button><section class="mt-6 grid gap-4" aria-label="Personnalisation des cartes"><h3 class="font-semibold">Couleurs des tâches</h3><fieldset><legend class="mb-3 text-sm font-semibold">Choisissez votre ambiance</legend><div class="grid gap-3 sm:grid-cols-3"><button *ngFor="let palette of appearance.palettes" type="button" class="min-h-24 rounded-2xl border border-gray-200 bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-gray-700 dark:bg-gray-800 motion-reduce:transform-none" [class.ring-2]="appearance.palette()===palette.id" [class.ring-blue-500]="appearance.palette()===palette.id" [attr.aria-pressed]="appearance.palette()===palette.id" (click)="appearance.setPalette(palette.id)"><span class="mb-3 flex gap-2" aria-hidden="true"><span *ngFor="let swatch of palette.swatches" class="h-5 w-5 rounded-full" [ngClass]="swatch"></span></span><span class="block text-sm font-semibold">{{palette.label}}</span><span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{palette.family}} {{appearance.palette()===palette.id?'· Sélectionnée':''}}</span></button></div></fieldset><label class="grid gap-2 text-sm">Style<select appUiField [ngModel]="appearance.style()" (ngModelChange)="appearance.setStyle($event)" class="min-h-11 rounded-lg border border-gray-300 bg-white p-2 dark:bg-gray-800"><option value="accent">Bande colorée discrète</option><option value="tinted">Fond légèrement teinté</option></select></label><div class="grid gap-4 sm:grid-cols-3" aria-label="Aperçu des cartes"><div *ngFor="let item of [{id:'todo',label:'À faire'},{id:'in-progress',label:'En cours'},{id:'done',label:'Terminé'}]" [ngClass]="appearance.classes(item.id)" class="rounded-lg border border-gray-200 p-4 text-sm text-gray-900 dark:border-gray-700 dark:text-gray-100">☐ {{item.label}}</div></div><p class="text-xs text-gray-500 dark:text-gray-400">Appliqué aux cartes personnelles et d’équipe, sur cet appareil. Les statuts restent identifiables sans les couleurs.</p></section></article><article *ngIf="section==='security'" class="rounded-2xl border border-blue-100 bg-white p-6 dark:border-indigo-900 dark:bg-gray-900"><h2 class="text-lg font-semibold">Sécurité</h2><p class="my-4 text-sm leading-6 text-gray-600 dark:text-gray-300">Modifiez directement votre mot de passe depuis votre session sécurisée.</p><form #passwordForm="ngForm" class="grid max-w-xl gap-4" [attr.aria-busy]="busy" (ngSubmit)="passwordForm.valid && changePassword()"><label class="grid gap-2 text-sm font-medium">Nouveau mot de passe<div class="flex gap-2"><input appUiField name="newPassword" [disabled]="busy || !auth.user()" [type]="showNewPassword?'text':'password'" [(ngModel)]="newPassword" minlength="12" required autocomplete="new-password" class="min-h-11 min-w-0 flex-1 rounded-xl border border-blue-100 bg-white p-3 dark:border-indigo-900 dark:bg-gray-800" placeholder="12 caractères minimum" /><button type="button" class="secondary min-h-11" (click)="showNewPassword=!showNewPassword">{{showNewPassword?'Masquer':'Afficher'}}</button></div></label><label class="grid gap-2 text-sm font-medium">Confirmer le nouveau mot de passe<input appUiField name="confirmPassword" [disabled]="busy || !auth.user()" [type]="showConfirmPassword?'text':'password'" [(ngModel)]="confirmPassword" minlength="12" required autocomplete="new-password" class="min-h-11 rounded-xl border border-blue-100 bg-white p-3 dark:border-indigo-900 dark:bg-gray-800" placeholder="Répétez le mot de passe" /></label><p *ngIf="passwordMessage" role="alert" class="text-sm text-red-700 dark:text-red-300">{{passwordMessage}}</p><p *ngIf="passwordSuccess" role="status" class="text-sm text-green-700 dark:text-green-300">{{passwordSuccess}}</p><button class="primary min-h-11 justify-self-start" type="submit" [disabled]="busy || !auth.user() || passwordForm.invalid || newPassword!==confirmPassword">{{busy ? 'Enregistrement…' : 'Modifier mon mot de passe'}}</button></form><div class="mt-6 border-t border-gray-200 pt-4 dark:border-gray-700"><a routerLink="/login" [queryParams]="{mode:'reset'}" class="secondary mt-3 inline-flex min-h-11">Mot de passe oublié ? Recevoir un lien</a></div></article>
- </section>
- <section *ngIf="section==='backup'" class="rounded-2xl border border-blue-100 bg-white p-6 dark:border-indigo-900 dark:bg-gray-900"><h2 class="font-semibold">Sauvegarde et récupération</h2><p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">Ouvrez le menu de votre compte pour exporter vos copies ou résoudre un problème de synchronisation. Ne supprimez pas vos données navigateur avant d’avoir téléchargé une sauvegarde.</p><a routerLink="/help" class="secondary mt-4 min-h-11">Comprendre les sauvegardes</a></section>
+    [title]="adminContext ? 'Mon profil administrateur' : 'Paramètres'"
+    [description]="adminContext ? 'Les informations et la sécurité de votre compte administrateur.' : 'Votre compte, l’apparence de Ma’at et vos préférences.'">
+ <a *ngIf="adminContext" routerLink="/admin" class="sx-back">← Retour à la console d’administration</a>
+ <div class="sx-layout">
+  <aside class="sx-side">
+   <div class="sx-me"><img *ngIf="auth.avatarUrl(); else sideInitials" [src]="auth.avatarUrl()" alt="" class="sx-avatar" /><ng-template #sideInitials><span class="sx-avatar sx-initials" aria-hidden="true">{{auth.user() ? auth.initials() : 'EL'}}</span></ng-template><div><strong>{{auth.user() ? auth.displayName() : 'Espace local'}}</strong><span>{{adminContext ? 'Compte administrateur' : auth.user() ? auth.user()?.email : 'Données sur cet appareil'}}</span></div></div>
+   <nav aria-label="Sections des paramètres" class="sx-nav"><button type="button" *ngFor="let item of settingSections.concat([notificationSection])" [class.on]="section===item.id" [attr.aria-current]="section===item.id ? 'page' : null" (click)="section=item.id">{{item.label}}</button></nav>
+  </aside>
+  <div class="sx-main">
+
+   <section *ngIf="!auth.user() && section==='profile'" class="sx-card"><header class="sx-head"><h2>Profil</h2><p>Connectez-vous pour retrouver votre profil et votre photo.</p></header><div class="sx-foot"><a routerLink="/login" class="primary">Se connecter</a></div></section>
+
+   <section *ngIf="section==='profile' && auth.user()" class="sx-card" [attr.aria-busy]="busy">
+    <header class="sx-head"><h2>Profil</h2><p>Votre nom et votre photo vous identifient dans votre espace et vos équipes.</p></header>
+    <div class="sx-row sx-photo">
+     <label for="avatar-file" class="sx-ph" [class.has-photo]="auth.avatarUrl()" [attr.title]="auth.avatarUrl() ? 'Changer la photo' : 'Ajouter une photo'">
+      <img *ngIf="auth.avatarUrl(); else initials" [src]="auth.avatarUrl()" alt="" class="sx-avatar" />
+      <ng-template #initials><span class="sx-avatar sx-initials">{{auth.initials()}}</span></ng-template>
+      <span class="sx-ph-badge" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+      <span class="sr-only">{{auth.avatarUrl() ? 'Changer la photo de profil' : 'Ajouter une photo de profil'}}</span>
+      <input id="avatar-file" [disabled]="busy || !auth.user()" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" (change)="uploadAvatar($event)" />
+     </label>
+     <div class="sx-row-t"><b>Photo de profil</b><span>{{auth.avatarUrl() ? 'Cliquez sur la photo pour la changer.' : 'Cliquez sur le cercle pour ajouter une photo.'}} JPG, PNG ou WebP, 2 Mo maximum.</span></div>
+     <div class="sx-actions" *ngIf="auth.avatarUrl()">
+      <button *ngIf="!removing" type="button" class="quiet sx-danger-text" (click)="removing=true">Retirer</button>
+      <ng-container *ngIf="removing"><button type="button" class="quiet" [disabled]="busy" (click)="removing=false">Garder</button><button type="button" class="sx-btn-danger" [disabled]="busy" (click)="removeAvatar();removing=false">Confirmer</button></ng-container>
+     </div>
+    </div>
+    <form #profileForm="ngForm" [attr.aria-busy]="busy" (ngSubmit)="profileForm.valid && saveProfile()">
+     <div class="sx-body">
+      <div class="sx-grid2">
+       <div class="sx-field"><label for="profile-first">Prénom</label><input appUiField id="profile-first" name="firstName" [(ngModel)]="firstName" maxlength="80" autocomplete="given-name" /></div>
+       <div class="sx-field"><label for="profile-last">Nom</label><input appUiField id="profile-last" name="lastName" [(ngModel)]="lastName" maxlength="80" autocomplete="family-name" /></div>
+      </div>
+      <div class="sx-field"><label for="profile-email">Adresse e-mail</label><input appUiField id="profile-email" name="email" #profileEmail="ngModel" [(ngModel)]="email" type="email" required [disabled]="busy || !auth.user()" /><small>Une confirmation vous sera demandée si vous changez d’adresse.</small><small *ngIf="profileEmail.invalid && profileEmail.touched" role="alert" class="sx-err">Saisissez une adresse e-mail valide.</small></div>
+     </div>
+     <footer class="sx-foot"><button class="primary" type="submit" [disabled]="busy || !auth.user() || profileForm.invalid">{{busy ? 'Enregistrement…' : 'Enregistrer'}}</button><span *ngIf="message" role="alert" class="sx-err">{{message}}</span></footer>
+    </form>
+   </section>
+
+   <div class="sx-stack" *ngIf="section==='appearance'">
+    <section class="sx-card">
+     <header class="sx-head"><h2>Apparence</h2><p>Ces choix sont conservés sur cet appareil.</p></header>
+     <div class="sx-row"><div class="sx-row-t"><b>Thème</b><span>Clair ou sombre, pour tout l’espace de travail.</span></div>
+      <div class="sx-seg" role="group" aria-label="Thème"><button type="button" [class.on]="!theme.darkMode()" [attr.aria-pressed]="!theme.darkMode()" (click)="theme.darkMode.set(false)">Clair</button><button type="button" [class.on]="theme.darkMode()" [attr.aria-pressed]="theme.darkMode()" (click)="theme.darkMode.set(true)">Sombre</button></div></div>
+     <div class="sx-row"><div class="sx-row-t"><b>Style des cartes</b><span>Comment la couleur apparaît sur vos tâches.</span></div>
+      <div class="sx-seg" role="group" aria-label="Style des cartes"><button type="button" [class.on]="appearance.style()==='accent'" [attr.aria-pressed]="appearance.style()==='accent'" (click)="appearance.setStyle('accent')">Bande</button><button type="button" [class.on]="appearance.style()==='tinted'" [attr.aria-pressed]="appearance.style()==='tinted'" (click)="appearance.setStyle('tinted')">Fond teinté</button></div></div>
+    </section>
+    <section class="sx-card">
+     <header class="sx-head"><h2>Couleurs des tâches</h2><p>Choisissez une ambiance pour les statuts. Ils restent lisibles sans les couleurs.</p></header>
+     <div class="sx-body"><div class="sx-palettes" role="group" aria-label="Ambiance des couleurs">
+      <button *ngFor="let palette of appearance.palettes" type="button" class="sx-pal" [class.on]="appearance.palette()===palette.id" [attr.aria-pressed]="appearance.palette()===palette.id" (click)="appearance.setPalette(palette.id)">
+       <span class="sx-sw3" aria-hidden="true"><i *ngFor="let swatch of palette.swatches" [ngClass]="swatch"></i></span>
+       <span class="sx-pal-n">{{palette.label}}</span><span class="sx-pal-f">{{palette.family}}</span>
+       <svg *ngIf="appearance.palette()===palette.id" class="sx-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button></div>
+      <p class="sx-prev-t">Aperçu</p>
+      <div class="sx-prev" aria-label="Aperçu des cartes"><div *ngFor="let item of [{id:'todo',label:'À faire'},{id:'in-progress',label:'En cours'},{id:'done',label:'Terminé'}]" [ngClass]="appearance.classes(item.id)">{{item.label}}</div></div>
+     </div>
+    </section>
+   </div>
+
+   <div class="sx-stack" *ngIf="section==='security'">
+    <section class="sx-card">
+     <header class="sx-head"><h2>Mot de passe</h2><p>Choisissez un mot de passe d’au moins 12 caractères, que vous n’utilisez nulle part ailleurs.</p></header>
+     <form #passwordForm="ngForm" [attr.aria-busy]="busy" (ngSubmit)="passwordForm.valid && changePassword()">
+      <div class="sx-body">
+       <div class="sx-field"><label for="pw-new">Nouveau mot de passe</label><div class="sx-pw"><input appUiField id="pw-new" name="newPassword" [disabled]="busy || !auth.user()" [type]="showNewPassword?'text':'password'" [(ngModel)]="newPassword" minlength="12" required autocomplete="new-password" /><button type="button" class="quiet" (click)="showNewPassword=!showNewPassword">{{showNewPassword?'Masquer':'Afficher'}}</button></div><small>12 caractères minimum.</small></div>
+       <div class="sx-field"><label for="pw-conf">Confirmer le mot de passe</label><input appUiField id="pw-conf" name="confirmPassword" [disabled]="busy || !auth.user()" [type]="showConfirmPassword?'text':'password'" [(ngModel)]="confirmPassword" minlength="12" required autocomplete="new-password" /></div>
+       <p *ngIf="passwordMessage" role="alert" class="sx-err">{{passwordMessage}}</p><p *ngIf="passwordSuccess" role="status" class="sx-ok">{{passwordSuccess}}</p>
+      </div>
+      <footer class="sx-foot"><button class="primary" type="submit" [disabled]="busy || !auth.user() || passwordForm.invalid || newPassword!==confirmPassword">{{busy ? 'Enregistrement…' : 'Modifier le mot de passe'}}</button><a routerLink="/login" [queryParams]="{mode:'reset'}" class="sx-link">Mot de passe oublié ?</a></footer>
+     </form>
+    </section>
+    <app-session-security />
+    <app-account-deletion />
+   </div>
+
+   <section *ngIf="section==='backup'" class="sx-card"><header class="sx-head"><h2>Sauvegardes</h2><p>Vérifiez la synchronisation depuis le menu de votre compte.</p></header><div class="sx-row"><div class="sx-row-t"><b>Votre espace</b><span>Conservez une copie avant de supprimer les données du navigateur.</span></div></div><footer class="sx-foot"><a routerLink="/help" class="sx-link">Comprendre les sauvegardes</a></footer></section>
+
+   <app-notification-preferences *ngIf="section==='notifications'" />
+  </div>
+ </div>
 </app-page-shell>`})
 export class SettingsComponent {
+ removing=false;
  readonly notificationSection = {id:'notifications',label:'Notifications'};
  readonly adminContext = inject(Router).url.split(/[?#]/)[0] === '/admin/settings';
 section='profile';readonly settingSections=[{id:'profile',label:'Profil'},{id:'appearance',label:'Apparence'},{id:'security',label:'Sécurité'},{id:'backup',label:'Sauvegardes'}];firstName='';lastName='';readonly toast=inject(ToastService);readonly appearance=inject(CardAppearanceService);readonly theme=inject(ThemeService); readonly auth=inject(AuthService); displayName=''; email=''; busy=false; message='';newPassword='';confirmPassword='';showNewPassword=false;showConfirmPassword=false;passwordMessage='';passwordSuccess='';

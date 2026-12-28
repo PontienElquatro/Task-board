@@ -7,6 +7,7 @@ import { TaskService } from '../services/task.service';
 import { ProjectService } from '../services/project.service';
 import { Task } from '../models';
 import { isOverdue } from '../models/task-utils';
+import { dayKey } from '../models/task-utils';
 import { TaskModalComponent } from '../task-modal/task-modal.component';
 import { STORAGE_PROVIDER } from '../providers/storage.provider';
 
@@ -35,6 +36,14 @@ export class DashboardComponent {
     return {...p,total:tasks.length,done,percent:tasks.length?Math.round(done/tasks.length*100):0};
   }));
   overdue(task:Task){return isOverdue(task);}
+  due(task:Task){
+    if(!task.dueDate)return '';
+    const date=dayKey(task.dueDate),today=dayKey(new Date());
+    if(date===today)return 'Aujourd’hui';
+    if(date===dayKey(new Date(Date.now()+864e5)))return 'Demain';
+    return task.dueDate.toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+  }
+  complete(task:Task){try{this.tasks.updateTaskStatus(task.id,'done');}catch(e){this.error=e instanceof Error?e.message:'Modification impossible.';}}
   open(task:Task){this.error='';this.selected=task;}
   save(task:Task){try{this.tasks.updateTask(task);this.selected=null;}catch(e){this.error=e instanceof Error?e.message:'Enregistrement impossible.';}}
 }

@@ -1,27 +1,54 @@
-<main class="mx-auto max-w-6xl p-4 text-gray-900 dark:text-gray-100 sm:p-8" id="main-content">
-<header class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-900 p-6 text-white"><div><p class="text-xs font-medium uppercase tracking-wider text-blue-100">VOTRE ESPACE PERSONNEL</p><h1 class="mt-2 text-2xl font-semibold tracking-tight">Vue d’ensemble</h1><p class="mt-2 text-sm text-blue-100">Une vue claire pour choisir votre prochaine action.</p></div><a routerLink="/board" class="inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-semibold text-indigo-950">Ouvrir mon tableau</a></header>
+<main class="hub" id="main-content">
+  <header class="hub-head">
+    <div><h1>Accueil</h1><p class="subtitle">Votre espace, en un coup d’œil.</p></div>
+    <a routerLink="/board" class="primary">Ouvrir mon tableau</a>
+  </header>
 
-<section *ngIf="!dashboardService.stats().total" class="welcome"><div class="mb-4 flex justify-center"><app-brand [compact]="true" /></div><h2>Votre progression commence ici.</h2><p>Créez votre première tâche. Cette page affichera ensuite vos avancées et les échéances à surveiller.</p><a routerLink="/board" class="primary min-h-11">Ouvrir mon tableau</a></section>
-<ng-container *ngIf="dashboardService.stats().total">
-<section class="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4 [&>div]:rounded-2xl [&>div]:border [&>div]:border-blue-100 [&>div]:bg-white [&>div]:p-6 dark:[&>div]:border-gray-700 dark:[&>div]:bg-gray-800" aria-label="Indicateurs">
-<div><span class="block text-xs font-medium text-gray-500 dark:text-gray-400">Total</span><strong class="my-2 block text-3xl font-semibold">{{ dashboardService.stats().total }}</strong><span class="mt-2 block text-xs text-gray-500 dark:text-gray-400">tâches non archivées</span></div>
-<div><span class="block text-xs font-medium text-gray-500 dark:text-gray-400">Terminées</span><strong class="my-2 block text-3xl font-semibold">{{ dashboardService.stats().completed }}</strong><span class="mt-2 block text-xs text-gray-500 dark:text-gray-400">tâches clôturées</span></div>
-<div><span class="block text-xs font-medium text-gray-500 dark:text-gray-400">En retard</span><strong class="my-2 block text-3xl font-semibold text-red-600 dark:text-red-300">{{ dashboardService.stats().late }}</strong><span class="mt-2 block text-xs text-gray-500 dark:text-gray-400">à replanifier</span></div>
-<div><span class="block text-xs font-medium text-gray-500 dark:text-gray-400">Progression</span><strong class="my-2 block text-3xl font-semibold">{{ dashboardService.stats().progressPercentage }}<small>%</small></strong><div class="progress-track"><span [style.width.%]="dashboardService.stats().progressPercentage"></span></div></div>
-</section>
-<div class="mb-6 grid items-start gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-<section class="rounded-2xl border border-blue-100 bg-white p-6 dark:border-indigo-900 dark:bg-gray-900"><div class="flex items-center justify-between gap-4"><h2 class="font-semibold">Votre prochaine action</h2><a routerLink="/calendar" class="flex min-h-11 items-center text-sm font-medium text-blue-700 dark:text-blue-300">Planifier →</a></div><p class="mb-4 text-xs text-gray-500 dark:text-gray-400">D’abord les retards, puis les échéances et les priorités.</p>
-<button *ngFor="let task of nextActions()" class="mb-2 flex min-h-16 w-full items-center justify-between gap-4 rounded-xl border border-blue-100 p-3 text-left transition-colors hover:bg-blue-50 dark:border-indigo-900 dark:hover:bg-indigo-950" (click)="open(task)"><span class="min-w-0"><span class="block truncate text-sm font-semibold">{{task.title}}</span><span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{task.status==='in-progress'?'En cours':'À faire'}} · {{task.priority==='high'?'Priorité haute':task.priority==='medium'?'Priorité moyenne':'Priorité basse'}}</span></span><span class="shrink-0 rounded-lg bg-blue-50 px-2 py-1 text-xs text-blue-700 dark:bg-indigo-950 dark:text-blue-200" [class.text-red-700]="overdue(task)">{{task.dueDate ? (task.dueDate | date:'dd/MM') : 'Sans date'}}</span></button>
-<div *ngIf="!nextActions().length" class="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Tout est clôturé. Consultez vos projets pour préparer la suite.</div></section>
-<section class="rounded-2xl border border-blue-100 bg-white p-6 dark:border-indigo-900 dark:bg-gray-900"><h2 class="mb-4 font-semibold">Vos projets</h2><a *ngFor="let project of projectProgress()" routerLink="/board" [queryParams]="{project:project.id}" class="mb-4 block rounded-xl p-2 hover:bg-blue-50 dark:hover:bg-indigo-950"><div class="flex justify-between gap-2 text-sm"><span class="truncate font-medium">{{project.title}}</span><span class="text-xs text-blue-700 dark:text-blue-300">{{project.percent}} %</span></div><div class="mt-2 h-2 overflow-hidden rounded-full bg-blue-50 dark:bg-indigo-950"><div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-600" [style.width.%]="project.percent"></div></div><p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{project.done}} / {{project.total}} terminées</p></a><p *ngIf="!projectProgress().length" class="text-sm text-gray-500 dark:text-gray-400">Regroupez vos tâches dans un premier projet.</p><a routerLink="/projects" class="mt-2 flex min-h-11 items-center text-sm font-semibold text-blue-700 dark:text-blue-300">Gérer mes projets →</a></section>
-</div>
-<div class="grid gap-4 lg:grid-cols-2"><section class="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800 [&>h2]:mb-4 [&>h2]:text-base [&>h2]:font-semibold"><h2>Où en sont vos tâches ?</h2>
-<div class="chart-row" *ngFor="let item of dashboardService.distribution()"><div><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div><div class="progress-track" role="meter" [attr.aria-label]="item.label" aria-valuemin="0" [attr.aria-valuemax]="dashboardService.stats().total || 1" [attr.aria-valuenow]="item.count"><span [style.width.%]="item.percent" [style.background]="item.color"></span></div></div>
-<p class="text-sm text-gray-500 dark:text-gray-400" *ngIf="!dashboardService.stats().total">Créez une tâche pour suivre votre progression.</p>
-</section><section class="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800 [&>h2]:mb-4 [&>h2]:text-base [&>h2]:font-semibold"><h2>Vos priorités</h2><p class="text-sm text-gray-500 dark:text-gray-400">Tâches encore à faire ou en cours.</p>
-<div class="chart-row" *ngFor="let item of dashboardService.priorities()"><div><span>{{ item.label }}</span><strong>{{ item.count }}</strong></div><div class="progress-track" role="meter" [attr.aria-label]="item.label" aria-valuemin="0" [attr.aria-valuemax]="item.total || 1" [attr.aria-valuenow]="item.count"><span [style.width.%]="item.percent" [style.background]="item.color"></span></div></div>
-</section></div>
-</ng-container>
-<section class="mt-4 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800" *ngIf="dashboardService.goalsProgress().length"><h2>Progression des objectifs</h2><div class="chart-row" *ngFor="let goal of dashboardService.goalsProgress()"><div><span>{{ goal.title }}</span><strong>{{ goal.completedTasks }}/{{ goal.totalTasks }}</strong></div><div class="progress-track"><span [style.width.%]="goal.progress"></span></div></div></section>
-<app-task-modal *ngIf="selected" [task]="selected" mode="edit" [error]="error" (close)="selected=null" (save)="save($event)" />
+  <section *ngIf="!dashboardService.stats().total" class="welcome hub-welcome">
+    <div class="mb-4 flex justify-center"><app-brand [compact]="true" /></div>
+    <h2>Votre progression commence ici.</h2>
+    <p>Créez votre première tâche. Ma’at affichera ensuite vos prochaines actions et l’avancement de vos projets.</p>
+    <a routerLink="/board" [queryParams]="{create:'task'}" class="primary">Créer ma première tâche</a>
+  </section>
+
+  <ng-container *ngIf="dashboardService.stats().total">
+    <dl class="hub-figures" aria-label="Indicateurs">
+      <div><dt>À faire</dt><dd class="num">{{dashboardService.stats().total-dashboardService.stats().completed}}</dd></div>
+      <div [class.is-alert]="dashboardService.stats().late"><dt>En retard</dt><dd class="num">{{dashboardService.stats().late}}</dd></div>
+      <div><dt>Terminées</dt><dd class="num">{{dashboardService.stats().completed}}</dd></div>
+      <div class="hub-fig-progress"><dt>Avancement</dt><dd class="num">{{dashboardService.stats().progressPercentage}} %</dd><div class="progress-track" aria-hidden="true"><span [style.width.%]="dashboardService.stats().progressPercentage"></span></div></div>
+    </dl>
+
+    <div class="hub-grid">
+      <section aria-labelledby="hub-now">
+        <div class="hub-sec-head"><h2 id="hub-now">À faire maintenant</h2><a routerLink="/board">Tout voir</a></div>
+        <ul class="hub-list" *ngIf="nextActions().length; else allDone">
+          <li *ngFor="let task of nextActions()">
+            <button type="button" class="fl-check" [attr.aria-label]="'Terminer : '+task.title" (click)="complete(task)"></button>
+            <button type="button" class="hub-task" (click)="open(task)"><span class="hub-task-title">{{task.title}}</span><span class="hub-task-meta"><span *ngIf="task.status==='in-progress'">En cours</span><span *ngIf="task.priority==='high'">Priorité haute</span></span></button>
+            <span class="hub-due num" [class.is-late]="overdue(task)">{{due(task)}}</span>
+          </li>
+        </ul>
+        <ng-template #allDone><p class="hub-empty">Tout est terminé. Ajoutez une tâche ou ouvrez un projet pour préparer la suite.</p></ng-template>
+      </section>
+
+      <aside class="hub-side">
+        <section aria-labelledby="hub-projects">
+          <div class="hub-sec-head"><h2 id="hub-projects">Projets</h2><a routerLink="/projects">Gérer</a></div>
+          <ul class="hub-projects" *ngIf="projectProgress().length; else noProject">
+            <li *ngFor="let project of projectProgress()"><a routerLink="/board" [queryParams]="{project:project.id}"><span class="hub-proj-row"><span>{{project.title}}</span><span class="num">{{project.done}}/{{project.total}}</span></span><span class="progress-track" role="progressbar" [attr.aria-label]="'Progression de '+project.title" [attr.aria-valuenow]="project.percent" aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="project.percent"></span></span></a></li>
+          </ul>
+          <ng-template #noProject><p class="hub-empty">Aucun projet pour le moment. Regroupez vos tâches pour suivre leur avancement.</p><a routerLink="/projects" class="secondary">Créer un projet</a></ng-template>
+        </section>
+        <section aria-labelledby="hub-team" class="hub-team">
+          <div class="hub-sec-head"><h2 id="hub-team">Équipe</h2></div>
+          <p class="hub-empty">Retrouvez vos projets partagés et gérez les membres de vos équipes.</p>
+          <a routerLink="/team-projects" class="secondary">Ouvrir les projets d’équipe</a>
+        </section>
+      </aside>
+    </div>
+  </ng-container>
+
+  <section class="hub-goals" *ngIf="dashboardService.goalsProgress().length"><div class="hub-sec-head"><h2>Objectifs</h2></div><div class="chart-row" *ngFor="let goal of dashboardService.goalsProgress()"><div><span>{{goal.title}}</span><strong class="num">{{goal.progress}} %</strong></div><div class="progress-track" role="meter" [attr.aria-label]="goal.title" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="goal.progress"><span [style.width.%]="goal.progress"></span></div></div></section>
 </main>
+<app-task-modal *ngIf="selected" [task]="selected" mode="edit" [error]="error" (close)="selected=null" (save)="save($event)" />

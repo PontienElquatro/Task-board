@@ -8,6 +8,7 @@ import { CloudStorageProvider } from '../providers/cloud-storage.provider';
 import { normalizeTasks } from '../models/task-utils';
 import { BrandComponent } from '../shared/brand/brand.component';
 import { IconComponent } from '../shared/icon.component';
+import { CompanyAccessService } from '../company/company-access.service';
 @Component({selector:'app-login',standalone:true,imports:[UiFieldDirective,CommonModule,FormsModule,RouterLink,BrandComponent,IconComponent],templateUrl:'./login.component.html'})
 export class LoginComponent {
   @ViewChild('accountForm') accountForm?:NgForm;
@@ -15,6 +16,8 @@ export class LoginComponent {
   readonly cloud=inject(CloudStorageProvider);
   private readonly router=inject(Router);
   private readonly route=inject(ActivatedRoute);
+  private readonly companyAccess=inject(CompanyAccessService);
+  private readonly invite = this.route.snapshot.queryParamMap.get('invite') ?? '';
   mode: 'login'|'signup'|'reset'|'recovery' = this.route.snapshot.queryParamMap.get('mode') === 'recovery' ? 'recovery' : 'login';
   firstName='';lastName='';email=''; password=''; confirmation='';
   showPassword=false;showConfirmation=false;
@@ -24,8 +27,18 @@ export class LoginComponent {
     if(this.busy()) return;
     this.error.set(''); this.message.set(''); this.busy.set(true);
     try {
-      if(this.mode==='login') { await this.auth.signIn(this.email.trim(),this.password); await this.router.navigate([await this.auth.isAdmin()?'/admin':'/board']); }
-      if(this.mode==='signup') { if(this.password!==this.confirmation) throw new Error('Les mots de passe diffèrent.'); await this.auth.signUp(this.email.trim(),this.password,this.firstName,this.lastName); this.message.set('Vérifiez votre boîte email pour confirmer votre inscription.'); this.password=''; this.confirmation=''; }
+      if(this.mode==='login') {
+        await this.auth.signIn(this.email.trim(),this.password);
+        if (/^[0-9a-f]{64}$/.test(this.invite)) { await this.router.navigate(['/invitation',this.invite]); return; }
+        if (await this.auth.isAdmin()) { await this.router.navigate(['/admin']); return; }
+        let companies: unknown[] = [];
+        try { companies = await this.companyAccess.mine(); } catch { /* migration may not be installed yet */ }
+        await this.router.navigate([companies.length ? '/espaces-entreprise' : '/board']);
+      }
+      if(this.mode==='signup') { if(this.password!==this.confirmation) throw new Error('Les mots de passe diffèrent.');
+        if (/^[0-9a-f]{64}$/.test(this.invite)) await this.auth.signUp(this.email.trim(),this.password,this.firstName,this.lastName,this.invite);
+        else await this.auth.signUp(this.email.trim(),this.password,this.firstName,this.lastName);
+        this.message.set('Vérifiez votre boîte email pour confirmer votre inscription.'); this.password=''; this.confirmation=''; }
       if(this.mode==='reset') { await this.auth.resetPassword(this.email.trim()); this.message.set('Si cette adresse est enregistrée, un lien de récupération sera envoyé.'); }
       if(this.mode==='recovery') { if(!this.auth.user()) throw new Error('Demandez un nouveau lien de récupération pour modifier votre mot de passe.'); if(this.password!==this.confirmation) throw new Error('Les mots de passe diffèrent.'); await this.auth.changePassword(this.password); this.password=''; this.confirmation=''; this.showPassword=false; this.showConfirmation=false; this.message.set('Mot de passe modifié. Votre compte est accessible avec ce nouveau mot de passe.'); this.mode='login'; await this.router.navigate(['/login'], {replaceUrl:true}); }
     } catch(error) { this.error.set(error instanceof Error ? error.message : 'Service indisponible.'); }

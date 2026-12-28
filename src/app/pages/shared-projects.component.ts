@@ -28,7 +28,7 @@ interface Project extends SharedProjectSettings {}
 interface SharedTask {id:string;project_id:string;team_id:string;title:string;description:string;status:string;assignee_id:string|null;start_date?:string|null;end_date?:string|null;}
 interface TaskDocument {id:string;task_id:string;team_id:string;uploaded_by:string|null;file_name:string;content_type:string;size_bytes:number;object_path:string;is_central:boolean;created_at:string;}
 
-@Component({standalone:true,imports:[PremiumAccessComponent,ProjectSettingsComponent,RouterLink,UiFieldDirective,ModalScrollLockDirective,AvatarComponent,A11yModule,TaskCardComponent,IconComponent,CommonModule,FormsModule,PageShellComponent],templateUrl:'./shared-projects.component.html'})
+@Component({standalone:true,imports:[PremiumAccessComponent,ProjectSettingsComponent,RouterLink,UiFieldDirective,ModalScrollLockDirective,AvatarComponent,A11yModule,TaskCardComponent,IconComponent,CommonModule,FormsModule,PageShellComponent],templateUrl:'./shared-projects.component.html',styleUrl:'./shared-projects.component.css'})
 export class SharedProjectsComponent {
  startDate='';endDate='';
  readonly validSchedule=validSchedule;

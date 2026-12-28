@@ -3,11 +3,14 @@
 <app-maat-loader *ngIf="loading()" />
 <div [attr.aria-busy]="loading()" [attr.inert]="loading() ? '' : null">
   <app-public-header *ngIf="publicLayout()" />
-  <app-account-bar *ngIf="!authLayout() && !publicLayout()" />
+
   <div [class.application-workspace]="workspaceLayout()">
     <app-workspace-nav *ngIf="workspaceLayout()" />
-    <div class="application-content"><router-outlet /></div>
+    <div class="application-column"><app-account-bar *ngIf="!authLayout() &amp;&amp; !publicLayout()" /><div class="application-content"><router-outlet /></div></div>
   </div>
   <app-public-footer *ngIf="publicLayout()" />
 </div>
 <app-toast />
+@defer (when palette.isOpen()) {
+  <app-command-palette />
+}

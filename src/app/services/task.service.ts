@@ -103,6 +103,38 @@ export class TaskService {
   getTasksByStatus(status: Status) { return computed(() => this.filteredTasks().filter(t => t.status === status)); }
   reorderTask(id: string, status: Status, index: number) { this.commit(moveTask(this.tasks(), id, status, index), 'Position enregistrée.'); }
   updateTaskStatus(id: string, status: Status) { this.reorderTask(id, status, this.activeTasks().filter(t => t.status === status).length); }
+  patchMany(ids: readonly string[], patch: Partial<Task> | ((task: Task) => Partial<Task>), message: string) {
+    const selected = new Set(ids);
+    if (!selected.size) return;
+    const current = this.tasks();
+    const moving = current.filter(task => selected.has(task.id) && !task.archived);
+    const nextOrders: Record<Status, number> = {
+      todo: Math.max(-1, ...current.filter(t => !t.archived && t.status === 'todo' && !selected.has(t.id)).map(t => t.order ?? 0)) + 1,
+      'in-progress': Math.max(-1, ...current.filter(t => !t.archived && t.status === 'in-progress' && !selected.has(t.id)).map(t => t.order ?? 0)) + 1,
+      done: Math.max(-1, ...current.filter(t => !t.archived && t.status === 'done' && !selected.has(t.id)).map(t => t.order ?? 0)) + 1
+    };
+    const updates = new Map<string, Task>();
+    for (const task of moving) {
+      const changes = typeof patch === 'function' ? patch(task) : patch;
+      const updated = normalizeTasks([{ ...task, ...changes }])[0];
+      updated.status = statusAfterChecklist(task.subTasks, updated.subTasks, updated.status);
+      if (updated.status !== task.status) updated.order = nextOrders[updated.status]++;
+      updates.set(task.id, updated);
+    }
+    if (updates.size) this.commit(current.map(task => updates.get(task.id) ?? task), message);
+  }
+  archiveMany(ids: readonly string[]) {
+    const selected = new Set(ids);
+    if (!selected.size) return;
+    this.commit(this.tasks().map(task => selected.has(task.id) && !task.archived ? { ...task, archived: true } : task),
+      selected.size > 1 ? `${selected.size} tâches archivées.` : 'Tâche archivée.');
+  }
+  deleteMany(ids: readonly string[]) {
+    const selected = new Set(ids);
+    if (!selected.size) return;
+    const remaining = this.tasks().filter(task => !selected.has(task.id));
+    if (remaining.length !== this.tasks().length) this.commit(remaining, selected.size > 1 ? `${selected.size} tâches supprimées.` : 'Tâche supprimée.');
+  }
   undo() {
     const previous = this.history().at(-1);
     if (!previous) return;
