@@ -68,6 +68,14 @@
     "vitest": "4.1.12"
   },
   "overrides": {
-    "http-cache-semantics": "4.3.0"
+    "http-cache-semantics": "4.3.0",
+    "tar": "8.2.3",
+    "semver@^7": "7.8.6",
+    "@angular/build": {
+      "beasties": "0.5.7"
+    },
+    "@angular/cli": {
+      "pacote": "22.0.2"
+    }
   }
 }
